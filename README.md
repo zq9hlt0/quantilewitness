@@ -76,7 +76,7 @@ These names and formulas follow the conventions documented by [NumPy quantile](h
 | INVALID | 2 | The input or API execution-budget settings are outside the supported limits. |
 | UNRESOLVED | 3 | The bounded calculation could not produce a verified answer. This is neither feasible nor infeasible. |
 
-An output failure also returns 2. Argument errors use argparse's exit 2. `verify` returns 0 for an accepted certificate, 1 for a rejected certificate, or 2 for malformed/unreadable CLI input or output failure. It does not certify INVALID or UNRESOLVED reports.
+An output failure also returns 2. Argument errors use argparse's exit 2. `verify` returns 0 for an accepted certificate, 1 for a rejected certificate, or 2 for malformed/unreadable CLI input or output failure. A claim document that `check` would call INVALID counts as malformed, so passing the two files in the wrong order gives 2, not a rejection. It does not certify INVALID or UNRESOLVED reports.
 
 A FEASIBLE `witness` contains ordered `{count, value}` runs, with exact rational string values. Expanding those runs gives a synthetic sample, not recovered observations. The verifier checks count, order, support, declared quantiles and mean directly from the runs, without calling the solver. Witness claim arithmetic separately implements the quantile formulas; model metadata validation still reconstructs the compressed model.
 

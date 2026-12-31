@@ -100,6 +100,26 @@ class CliTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue(json.loads(text)['certificate_valid'])
 
+    def test_verify_bad_claims_are_input_errors_not_rejections(self):
+        good = audit(spec())
+        with tempfile.TemporaryDirectory() as directory:
+            claim, report = Path(directory) / 'claims.json', Path(directory) / 'report.json'
+            claim.write_text(json.dumps(spec()));report.write_text(json.dumps(good))
+            bad = Path(directory) / 'bad.json'
+            for content in ['{}', '[]', 'not json', json.dumps(dict(spec(), method='nearest'))]:
+                bad.write_text(content)
+                with self.subTest(claims=content[:20]):
+                    code, text = self.invoke(['verify', str(bad), str(report)])
+                    self.assertEqual(code, 2)
+                    self.assertTrue(json.loads(text)['reason'].startswith('claim document: '))
+            code, text = self.invoke(['verify', str(report), str(claim)])
+            self.assertEqual(code, 2)
+            self.assertNotIn('certificate_valid', json.loads(text))
+            bad.write_text('not json')
+            code, text = self.invoke(['verify', str(claim), str(bad)])
+            self.assertEqual(code, 2)
+            self.assertTrue(json.loads(text)['reason'].startswith('report: '))
+
     def test_two_stdin_inputs_refused(self):
         code, text = self.invoke(['verify', '-', '-'])
         self.assertEqual(code, 2)

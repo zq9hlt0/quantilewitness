@@ -4,7 +4,7 @@ import functools
 import inspect
 import json
 import sys
-from .core import Invalid, REPORT_SCHEMA, audit, verify_report
+from .core import Invalid, REPORT_SCHEMA, audit, parse_spec, verify_report
 
 INPUT_BYTES = 64 * 1024
 PROOF_BYTES = 1024 * 1024
@@ -120,21 +120,29 @@ def main(argv=None):
         raise
     except (OSError, ValueError):
         return 2
+    source = None  # which of verify's two inputs a failure belongs to
     try:
         if args.command == 'verify' and args.spec == '-' and args.report == '-':
             raise Invalid('only one input may use stdin')
+        if args.command == 'verify':
+            source = 'claim document'
         spec = _read(args.spec, INPUT_BYTES)
         if args.command == 'check':
             report = audit(spec)
             code = {'FEASIBLE': 0, 'INFEASIBLE': 1, 'INVALID': 2, 'UNRESOLVED': 3}[report['status']]
         else:
+            # A claim document that cannot be read as claims is bad input (exit 2),
+            # not a certificate that failed (exit 1).
+            parse_spec(spec)
+            source = 'report'
             proof = _read(args.report, PROOF_BYTES)
             valid = verify_report(spec, proof)
             report = {'schema': 'quantilewitness/verification-v1', 'certificate_valid': valid,
                       'scope': 'certificate for the supplied claim document only; not data provenance'}
             code = 0 if valid else 1
     except (Invalid, ValueError, TypeError, OSError, UnicodeError, RecursionError) as exc:
-        report = {'schema': REPORT_SCHEMA, 'status': 'INVALID', 'reason': str(exc)}
+        reason = str(exc) if source is None else source + ': ' + str(exc)
+        report = {'schema': REPORT_SCHEMA, 'status': 'INVALID', 'reason': reason}
         code = 2
     return code if _emit(report) else 2
 
